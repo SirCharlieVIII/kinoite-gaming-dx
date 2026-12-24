@@ -1,12 +1,12 @@
 name: kinoite-gaming-dx # <-- Keep your existing repo's image name here if already set up
 description: Clean Fedora Kinoite with OGC gaming kernel, native Steam, virt-manager, OpenVPN, Bibata cursors, and Bazzite-style Flatpak management
 base-image: ghcr.io/blue-build/base-images/fedora-kinoite
-image-version: 45
+image-version: 44
 
 modules:
   # 1. Swap in Bazzite's Open Gaming Collective (OGC) kernel
   - type: akmods
-    base: bazzite
+    base: ogccc
 
   # 2. Install RPM Fusion, native Steam, AMD codecs, OpenVPN, & full virt-manager stack
   - type: dnf
