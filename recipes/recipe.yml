@@ -1,46 +1,138 @@
----
-# yaml-language-server: $schema=https://schema.blue-build.org/recipe-v1.json
-# image will be published to ghcr.io/<user>/<name>
-name: bazzite-kde-custom
-# description will be included in the image's metadata
-description: This is my personal OS image.
+name: kinoite-gaming-dx # <-- Keep your existing repo's image name here if already set up
+description: Clean Fedora Kinoite with OGC gaming kernel, native Steam, virt-manager, OpenVPN, Bibata cursors, and Bazzite-style Flatpak management
+base-image: ghcr.io/blue-build/base-images/fedora-kinoite
+image-version: 45
 
-# the base image to build on top of (FROM) and the version tag to use
-base-image: ghcr.io/ublue-os/bazzite
-image-version: stable # latest is also supported if you want new updates ASAP
-
-# module configuration, executed in order
-# you can include multiple instances of the same module
 modules:
-  - type: files
-    files:
-      - source: system
-        destination: / # copies files/system/* (* means everything inside it) into your image's root folder /
+  # 1. Swap in Bazzite's Open Gaming Collective (OGC) kernel
+  - type: akmods
+    base: ogc
 
+  # 2. Install RPM Fusion, native Steam, AMD codecs, OpenVPN, & full virt-manager stack
   - type: dnf
     repos:
-      copr:
-        - atim/starship
+      cleanup: true
+      nonfree: rpmfusion
     install:
       packages:
-        - micro
-        - starship
-        - plasma-discover
-    remove:
-      packages:
-        # example: removing firefox (in favor of the flatpak)
-        # "firefox" is the main package, "firefox-langpacks" is a dependency
-        - firefox
-        - firefox-langpacks # also remove firefox dependency (not required for all packages, this is a special case)
+        - steam
+        - mesa-va-drivers-freeworld
+        - mesa-vdpau-drivers-freeworld
+        - openvpn
+        - plasma-nm-openvpn
+        - virt-manager
+        - qemu-kvm
+        - libvirt
+        - libvirt-daemon-config-network
+        - usbredir
+        - spice-vdagent
+        - gamescope
+        - gamemode
+        - distrobox
 
+  # 3. Bibata cursor, Firefox PipeWire webcam policy, KWin rules, Polkit libvirt rule, & silent background updates
+  - type: script
+    snippets:
+      - |
+        mkdir -p /usr/share/icons
+        GH="https://github.com"
+        curl -sL "${GH}/ful1e5/Bibata_Cursor/releases/latest/download/Bibata-Modern-Ice.tar.xz" | tar -xJ -C /usr/share/icons/
+      - |
+        mkdir -p /usr/lib64/firefox/distribution
+        cat << 'EOF' > /usr/lib64/firefox/distribution/policies.json
+        {
+          "policies": {
+            "Preferences": {
+              "media.webrtc.camera.allow-pipewire": {
+                "Value": false,
+                "Status": "default"
+              }
+            }
+          }
+        }
+        EOF
+      - |
+        cat << 'EOF' > /etc/xdg/kwinrulesrc
+        [1]
+        Description=Force native titlebar and shadows on YTMDesktop
+        noborder=false
+        noborderrule=2
+        shadow=true
+        shadowrule=2
+        wmclass=youtube-music-desktop-app
+        wmclasscomplete=false
+        wmclassmatch=1
+
+        [2]
+        Description=Force native KWin shadows on Steam
+        shadow=true
+        shadowrule=2
+        wmclass=steam
+        wmclasscomplete=false
+        wmclassmatch=1
+
+        [General]
+        count=2
+        rules=1,2
+        EOF
+      - |
+        mkdir -p /etc/polkit-1/rules.d
+        cat << 'EOF' > /etc/polkit-1/rules.d/50-libvirt.rules
+        polkit.addRule(function(action, subject) {
+            if (action.id == "org.libvirt.unix.manage" &&
+                subject.isInGroup("wheel")) {
+                return polkit.Result.YES;
+            }
+        });
+        EOF
+      - |
+        sed -i 's/^#AutomaticUpdatePolicy=.*/AutomaticUpdatePolicy=stage/' /etc/rpm-ostreed.conf
+        rm -f /etc/xdg/autostart/org.kde.discover.notifier.desktop
+      - |
+        cat << 'EOF' > /etc/systemd/system/flatpak-automatic.service
+        [Unit]
+        Description=Automatic Flatpak updates
+        After=network-online.target
+        Wants=network-online.target
+
+        [Service]
+        Type=oneshot
+        ExecStart=/usr/bin/flatpak update -y --noninteractive
+        EOF
+        cat << 'EOF' > /etc/systemd/system/flatpak-automatic.timer
+        [Unit]
+        Description=Daily automatic Flatpak updates
+
+        [Timer]
+        OnCalendar=daily
+        Persistent=true
+
+        [Install]
+        WantedBy=timers.target
+        EOF
+
+  # 4. Enable background update timers & libvirtd cleanly via systemd module
+  - type: systemd
+    system:
+      enabled:
+        - rpm-ostreed-automatic.timer
+        - flatpak-automatic.timer
+        - libvirtd.service
+
+  # 5. Pre-install requested Flatpaks + YTMDesktop & Bazzite standard Flatpak tools
   - type: default-flatpaks
     configurations:
-      - notify: true # Send notification after install/uninstall is finished (true/false)
+      - notify: true
         scope: system
-        # If no repo information is specified, Flathub will be used by default
-        install: # system flatpaks we want all users to have and not remove
-          - org.mozilla.firefox
-          - org.gnome.Loupe
-      - scope: user # Also add Flathub user repo, but no user packages
+        install:
+          - net.davidotek.pupgui2
+          - com.github.tchx84.Flatseal
+          - io.github.flattool.Warehouse
+          - app.ytmdesktop.ytmdesktop
+          - org.kde.kolourpaint
+          - org.kde.krita
+          - org.fedoraproject.MediaWriter
+          - md.obsidian.Obsidian
 
-  - type: signing # this sets up the proper policy & signing files for signed images to work fully
+  # 6. Sign the built OCI image using your repo's cosign key
+  - type: signing
