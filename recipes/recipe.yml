@@ -1,14 +1,10 @@
 name: kinoite-gaming-dx # <-- Keep your existing repo's image name here if already set up
-description: Clean Fedora Kinoite with OGC gaming kernel, native Steam, virt-manager, OpenVPN, Bibata cursors, and Bazzite-style Flatpak management
+description: Clean Fedora Kinoite with stock kernel, native Steam, virt-manager, OpenVPN, Bibata cursors, and Bazzite-style Flatpak management
 base-image: ghcr.io/blue-build/base-images/fedora-kinoite
-image-version: 44
+image-version: latest
 
 modules:
-  # 1. Swap in Bazzite's Open Gaming Collective (OGC) kernel
-  - type: akmods
-    base: ogc
-
-  # 2. Install RPM Fusion, native Steam, AMD codecs, OpenVPN, & full virt-manager stack
+  # 1. Install RPM Fusion, native Steam, AMD codecs, OpenVPN, & full virt-manager stack
   - type: dnf
     repos:
       cleanup: true
@@ -30,7 +26,7 @@ modules:
         - gamemode
         - distrobox
 
-  # 3. Bibata cursor, Firefox PipeWire webcam policy, KWin rules, Polkit libvirt rule, & silent background updates
+  # 2. Bibata cursor, Firefox PipeWire webcam policy, KWin rules, Polkit libvirt rule, & silent background updates
   - type: script
     snippets:
       - |
@@ -111,7 +107,7 @@ modules:
         WantedBy=timers.target
         EOF
 
-  # 4. Enable background update timers & libvirtd cleanly via systemd module
+  # 3. Enable background update timers & libvirtd cleanly via systemd module
   - type: systemd
     system:
       enabled:
@@ -119,7 +115,7 @@ modules:
         - flatpak-automatic.timer
         - libvirtd.service
 
-  # 5. Pre-install requested Flatpaks + YTMDesktop & Bazzite standard Flatpak tools
+  # 4. Pre-install requested Flatpaks + YTMDesktop & Bazzite standard Flatpak tools
   - type: default-flatpaks
     configurations:
       - notify: true
@@ -134,5 +130,5 @@ modules:
           - org.fedoraproject.MediaWriter
           - md.obsidian.Obsidian
 
-  # 6. Sign the built OCI image using your repo's cosign key
+  # 5. Sign the built OCI image using your repo's cosign key
   - type: signing
