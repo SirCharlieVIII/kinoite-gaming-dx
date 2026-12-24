@@ -6,7 +6,7 @@ image-version: 44
 modules:
   # 1. Swap in Bazzite's Open Gaming Collective (OGC) kernel
   - type: akmods
-    base: ogccc
+    base: ogc
 
   # 2. Install RPM Fusion, native Steam, AMD codecs, OpenVPN, & full virt-manager stack
   - type: dnf
