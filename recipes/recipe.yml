@@ -13,7 +13,6 @@ modules:
       packages:
         - steam
         - mesa-va-drivers-freeworld
-        - mesa-vdpau-drivers-freeworld
         - openvpn
         - plasma-nm-openvpn
         - virt-manager
