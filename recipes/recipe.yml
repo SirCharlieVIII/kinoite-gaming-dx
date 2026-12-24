@@ -110,6 +110,8 @@ modules:
   # 3. Enable background update timers & libvirtd cleanly via systemd module
   - type: systemd
     system:
+      unmasked:
+        - rpm-ostreed-automatic.timer
       enabled:
         - rpm-ostreed-automatic.timer
         - flatpak-automatic.timer
